@@ -1,0 +1,51 @@
+services:
+  forgejo:
+    image: codeberg.org/forgejo/forgejo:17.0.4-rootless
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      FORGEJO__database__DB_TYPE: sqlite3
+      FORGEJO__server__ROOT_URL: "http://127.0.0.1:${CISANDBOX_PORT:-3000}/"
+      FORGEJO__server__DISABLE_SSH: "true"
+      FORGEJO__service__DISABLE_REGISTRATION: "true"
+      FORGEJO__actions__ENABLED: "true"
+    ports:
+      - "127.0.0.1:${CISANDBOX_PORT:-3000}:3000"
+    volumes:
+      - forgejo-data:/var/lib/gitea
+    networks:
+      - actions
+
+  runner:
+    image: code.forgejo.org/forgejo/runner:12.13.3
+    restart: unless-stopped
+    user: "0:0"
+    security_opt:
+      - no-new-privileges:true
+      - label=disable
+    environment:
+      DOCKER_HOST: unix:///var/run/docker.sock
+    command: ["/bin/forgejo-runner", "daemon", "--config", "/data/config.yaml"]
+    volumes:
+      - type: bind
+        source: "${CISANDBOX_RUNNER_DIR:-./.state/runner}"
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${CISANDBOX_ENGINE_SOCKET:-/run/user/1000/podman/podman.sock}"
+        target: /var/run/docker.sock
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - actions
+
+networks:
+  actions:
+    name: "${CISANDBOX_NETWORK:-cisandbox-actions}"
+    driver: bridge
+
+volumes:
+  forgejo-data:
