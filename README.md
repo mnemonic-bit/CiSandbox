@@ -6,7 +6,7 @@ Forgejo is a community-governed fork of Gitea. Both provide Git hosting and GitH
 
 ## Quickstart
 
-Use a Linux account with Python 3.9+, rootless Podman with a DNS-enabled bridge (Netavark with Aardvark DNS), and `podman-compose`. On macOS or Windows, use a Linux VM or WSL. Do not run the launcher with `sudo`.
+Use a Linux account with Python 3.9+, rootless Podman with a DNS-enabled bridge (Netavark with Aardvark DNS), and `podman-compose` 1.0.6 or newer (`--in-pod=false` support; tested on 1.6.0). On macOS or Windows, use a Linux VM or WSL. Do not run the launcher with `sudo`.
 
 ```sh
 systemctl --user enable --now podman.socket

@@ -35,6 +35,15 @@ class LauncherTests(unittest.TestCase):
             with self.assertRaisesRegex(LaunchError, "Expected a Unix socket"):
                 self.project.preflight()
 
+    def test_old_podman_compose_has_upgrade_diagnostic(self):
+        with patch("launch.subprocess.run") as run:
+            run.return_value.returncode = 0
+            run.return_value.stdout = "usage: podman-compose [-h] [-f file]"
+            run.return_value.stderr = ""
+            with self.assertRaisesRegex(LaunchError, "needs podman-compose 1.0.6 or newer"):
+                self.project.check_compose()
+            self.assertEqual(run.call_args.args[0], ("podman-compose", "--help"))
+
     def test_runner_storage_and_network(self):
         with self.project.locked_storage():
             self.project.prepare_runner()

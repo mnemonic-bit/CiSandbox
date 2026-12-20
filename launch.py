@@ -66,6 +66,18 @@ class Project:
         provider = ("podman-compose", "--in-pod=false") if self.engine == "podman" else ("docker", "compose")
         self.compose_command = (*provider, "-f", str(ROOT / "docker-compose.yml"), "-p", self.name)
 
+    def check_compose(self):
+        if self.engine == "podman":
+            result = subprocess.run(
+                (self.compose_command[0], "--help"), cwd=ROOT, env=self.env,
+                text=True, capture_output=True, timeout=10,
+            )
+            if result.returncode or "--in-pod" not in result.stdout:
+                raise LaunchError(
+                    "CiSandbox needs podman-compose 1.0.6 or newer with --in-pod=false support.\n"
+                    f"{result.stderr.strip()}"
+                )
+
     def preflight(self):
         if os.getuid() == 0:
             raise LaunchError("Run as the unprivileged account that owns the rootless engine, not as root.")
@@ -191,6 +203,7 @@ def main(argv=None):
     args = parse_args(argv)
     try:
         project = Project(args)
+        project.check_compose()
         if args.action == "config":
             project.compose("config")
             return 0
