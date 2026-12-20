@@ -12,7 +12,6 @@ import stat
 import subprocess
 import sys
 import time
-from urllib.error import HTTPError, URLError
 from urllib.request import ProxyHandler, build_opener
 
 
@@ -127,23 +126,20 @@ class Project:
 
     def wait_for_forgejo(self, *, installed=False):
         opener = build_opener(ProxyHandler({}))
-        route = "api/v1/version" if installed else ""
         deadline = time.monotonic() + 45
         while time.monotonic() < deadline:
             try:
-                with opener.open(self.url + route, timeout=2) as response:
-                    if not installed or response.headers.get_content_type() == "application/json":
-                        return
-                    break
-            except HTTPError as error:
-                if installed and error.code == 404:
-                    break
+                with opener.open(self.url + "api/healthz", timeout=2) as response:
+                    health = json.load(response)
+            except (OSError, ValueError):
                 time.sleep(1)
-            except (URLError, OSError):
-                time.sleep(1)
-        else:
-            raise LaunchError(f"Forgejo is not ready at {self.url}; run 'python3 launch.py logs' for details.")
-        raise LaunchError(f"Finish the initial Forgejo setup at {self.url} before registering the runner.")
+                continue
+            if isinstance(health, dict) and health.get("status") == "pass":
+                if installed and not health.get("checks"):
+                    raise LaunchError(f"Finish the initial Forgejo setup at {self.url} before registering the runner.")
+                return
+            time.sleep(1)
+        raise LaunchError(f"Forgejo is not ready at {self.url}; run 'python3 launch.py logs' for details.")
 
     def up(self):
         self.prepare_runner()

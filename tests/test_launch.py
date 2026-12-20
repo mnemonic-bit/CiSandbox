@@ -5,7 +5,6 @@ import stat
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import call, patch
-from urllib.error import HTTPError
 
 from launch import INTERNAL_URL, LaunchError, Project, engine_is_rootless, parse_args
 
@@ -68,11 +67,17 @@ class LauncherTests(unittest.TestCase):
                 self.fail("storage should not be accessible to other accounts")
 
     def test_registration_requires_completed_forgejo_setup(self):
-        url = self.project.url + "api/v1/version"
         with patch("launch.build_opener") as opener:
-            opener.return_value.open.side_effect = HTTPError(url, 404, "Not Found", {}, None)
+            opener.return_value.open.return_value = io.BytesIO(b'{"status": "pass"}')
             with self.assertRaisesRegex(LaunchError, "Finish the initial Forgejo setup"):
                 self.project.wait_for_forgejo(installed=True)
+
+    def test_registration_uses_anonymous_forgejo_health_endpoint(self):
+        with patch("launch.build_opener") as opener:
+            get = opener.return_value.open
+            get.return_value = io.BytesIO(b'{"status": "pass", "checks": {"database:ping": [{"status": "pass"}]}}')
+            self.project.wait_for_forgejo(installed=True)
+            get.assert_called_once_with(self.project.url + "api/healthz", timeout=2)
 
     def test_up_only_starts_runner_after_registration(self):
         with (
