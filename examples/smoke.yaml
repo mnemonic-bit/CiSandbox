@@ -1,0 +1,21 @@
+name: CiSandbox smoke test
+
+on: [push, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: https://github.com/actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Verify workspace and job environment
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test ! -e /var/run/docker.sock
+          grep -q '^NoNewPrivs:[[:space:]]*1$' /proc/self/status
+          node --version
