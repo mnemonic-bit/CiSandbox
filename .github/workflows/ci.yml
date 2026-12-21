@@ -49,7 +49,7 @@ jobs:
           podman info --format json | jq -e '
             .host.security.rootless and
             .host.networkBackend == "netavark" and
-            .host.networkBackendInfo.dns.version != ""
+            ((.host.networkBackendInfo.dns.version // "") | length > 0)
           '
       - name: Run Forgejo Actions smoke workflow
         timeout-minutes: 12
