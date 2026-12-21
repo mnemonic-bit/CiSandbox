@@ -27,3 +27,35 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker compose config --quiet
+
+  podman-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      CISANDBOX_SMOKE_PROJECT: cisandbox-smoke-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up rootless Podman
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y podman netavark aardvark-dns uidmap
+          pipx install podman-compose==1.6.0
+          test "$(id -u)" -ne 0
+          systemctl --user start podman.socket
+          podman info --format json | jq -e '
+            .host.security.rootless and
+            .host.networkBackend == "netavark" and
+            ((.host.networkBackendInfo.dns.version // "") | length > 0)
+          '
+      - name: Run Forgejo Actions smoke workflow
+        timeout-minutes: 12
+        run: bash scripts/ci-smoke.sh run
+      - name: Tear down disposable stack
+        if: always()
+        env:
+          DUMP_LOGS: ${{ job.status != 'success' }}
+        run: bash scripts/ci-smoke.sh cleanup
